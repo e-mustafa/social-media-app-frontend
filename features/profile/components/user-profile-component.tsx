@@ -26,7 +26,6 @@ import { apiClient } from '@/shared/utils/apiClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
 	ArrowLeftIcon,
-	BanIcon,
 	CameraIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
@@ -52,9 +51,9 @@ const ImageUploadModal = dynamic(() => import('./image-upload-modal'), {
 	// loading: () => <FormSectionSkeleton />,
 });
 
-const BlockedUsersModal = dynamic(() => import('./blocked-users-modal'), {
-	// loading: () => <FormSectionSkeleton />,
-});
+// const BlockedUsersModal = dynamic(() => import('./blocked-users-modal'), {
+// 	// loading: () => <FormSectionSkeleton />,
+// });
 
 export default function UserProfileComponent() {
 	const t = useTranslations();
@@ -65,7 +64,7 @@ export default function UserProfileComponent() {
 	const [isEditMode, setIsEditMode] = useState(false);
 	const [currentCoverIndex, setCurrentCoverIndex] = useState(0);
 	const [replaceCover, setReplaceCover] = useState<string | null>(null);
-	const [isBlockedUsersOpen, setIsBlockedUsersOpen] = useState(false);
+	// const [isBlockedUsersOpen, setIsBlockedUsersOpen] = useState(false);
 
 	// Manage modal state for both types (null means closed)
 	const [uploadTarget, setUploadTarget] = useState<'avatar' | 'cover' | 'replace' | null>(null);
