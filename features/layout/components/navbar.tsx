@@ -19,6 +19,7 @@ import { APP_CONFIGS, APP_ROUTES, defaultImages } from '@/shared/config/app-conf
 import { cn } from '@/shared/utils/utils';
 import {
 	BanIcon,
+	Edit3Icon,
 	LayoutDashboardIcon,
 	LogInIcon,
 	LogOutIcon,
@@ -45,6 +46,12 @@ export function Navbar() {
 		{ id: 'home', label: t('posts.feedTitle'), icon: LayoutDashboardIcon, href: APP_ROUTES.home },
 		{ id: 'messages', label: t('messages.title'), icon: MessageSquareIcon, href: APP_ROUTES.chat },
 		{ id: 'friends', label: t('friends.title'), icon: Users2Icon, href: APP_ROUTES.friends },
+		{
+			id: 'edit-profile',
+			label: t('navbar.userMenu.profile') || t('common.edit'),
+			icon: Edit3Icon,
+			href: APP_ROUTES.profile,
+		},
 		// { id: 'notifications', label: t('navbar.notifications.title'), icon: BellIcon, href: APP_ROUTES.notifications },
 
 		{ id: 'blocked', label: t('profile.blockedUsers.title'), icon: BanIcon, href: APP_ROUTES.blockList },

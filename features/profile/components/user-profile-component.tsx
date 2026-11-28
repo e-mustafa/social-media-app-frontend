@@ -26,7 +26,6 @@ import { apiClient } from '@/shared/utils/apiClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
 	ArrowLeftIcon,
-	BanIcon,
 	CameraIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
@@ -52,9 +51,9 @@ const ImageUploadModal = dynamic(() => import('./image-upload-modal'), {
 	// loading: () => <FormSectionSkeleton />,
 });
 
-const BlockedUsersModal = dynamic(() => import('./blocked-users-modal'), {
-	// loading: () => <FormSectionSkeleton />,
-});
+// const BlockedUsersModal = dynamic(() => import('./blocked-users-modal'), {
+// 	// loading: () => <FormSectionSkeleton />,
+// });
 
 export default function UserProfileComponent() {
 	const t = useTranslations();
@@ -65,7 +64,7 @@ export default function UserProfileComponent() {
 	const [isEditMode, setIsEditMode] = useState(false);
 	const [currentCoverIndex, setCurrentCoverIndex] = useState(0);
 	const [replaceCover, setReplaceCover] = useState<string | null>(null);
-	const [isBlockedUsersOpen, setIsBlockedUsersOpen] = useState(false);
+	// const [isBlockedUsersOpen, setIsBlockedUsersOpen] = useState(false);
 
 	// Manage modal state for both types (null means closed)
 	const [uploadTarget, setUploadTarget] = useState<'avatar' | 'cover' | 'replace' | null>(null);
@@ -155,7 +154,7 @@ export default function UserProfileComponent() {
 	const remainingCoversAllowed = Math.max(0, 2 - activeCoversCount);
 
 	return (
-		<div className='w-full mx-auto py-4 '>
+		<div className='w-full mx-auto'>
 			{/* Top Identity Card and Covers */}
 
 			<div className='relative h-64 sm:h-80 w-full group overflow-hidden transition-all duration-200 shadow-md rounded-xl'>
@@ -396,10 +395,10 @@ export default function UserProfileComponent() {
 											<MailIcon className='w-4 h-4 mr-2 text-brand-primary' />
 											<span>{t('auth.changeEmail.title')}</span>
 										</DropdownMenuItem>
-										<DropdownMenuItem onClick={() => setIsBlockedUsersOpen(true)}>
+										{/* <DropdownMenuItem onClick={() => setIsBlockedUsersOpen(true)}>
 											<BanIcon className='w-4 h-4 mr-2 text-destructive' />
 											<span>{t('profile.blockedUsers.title') || 'Blocked Users'}</span>
-										</DropdownMenuItem>
+										</DropdownMenuItem> */}
 									</DropdownMenuContent>
 								</DropdownMenu>
 							</>
@@ -477,7 +476,7 @@ export default function UserProfileComponent() {
 				replaceCover={replaceCover}
 				onUpload={handleImageUploadSuccess}
 			/>
-			<BlockedUsersModal isOpen={isBlockedUsersOpen} onClose={() => setIsBlockedUsersOpen(false)} />
+			{/* <BlockedUsersModal isOpen={isBlockedUsersOpen} onClose={() => setIsBlockedUsersOpen(false)} /> */}
 		</div>
 	);
 }
