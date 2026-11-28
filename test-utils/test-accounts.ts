@@ -91,7 +91,7 @@ export async function logoutViaAPI(refreshToken: string, fromAll: boolean = fals
   return { success: response.ok && data.success, error: data.message };
 }
 
-export async function getRefreshTokenFromCookies(cookies: string): string | null {
+export function getRefreshTokenFromCookies(cookies: string): string | null {
   const match = cookies.match(/refreshToken=([^;]+)/);
   return match ? match[1] : null;
 }

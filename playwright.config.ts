@@ -41,13 +41,13 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev',
+    command: 'pnpm run dev',
     url: 'http://localhost:4000',
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
     env: {
       NEXT_PUBLIC_API_BASE_URL: 'http://localhost:3000/api/v1',
-      NEXT_PUBLIC_SOCKET_URL: 'http://localhost:3500',
+      NEXT_PUBLIC_SOCKET_URL: 'http://localhost:3000',
     },
   },
   expect: {

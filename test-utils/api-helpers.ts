@@ -1,11 +1,19 @@
 import { APIRequestContext, request } from '@playwright/test';
 
 export class APIHelper {
-  private apiContext: APIRequestContext;
+  private apiContext!: APIRequestContext;
   private baseURL: string;
+  private initialized = false;
 
   constructor(baseURL: string = 'http://localhost:3000/api/v1') {
     this.baseURL = baseURL;
+  }
+
+  private get context(): APIRequestContext {
+    if (!this.initialized) {
+      throw new Error('APIHelper not initialized. Call init() before using.');
+    }
+    return this.apiContext;
   }
 
   async init() {
@@ -15,10 +23,14 @@ export class APIHelper {
         'Content-Type': 'application/json',
       },
     });
+    this.initialized = true;
   }
 
   async dispose() {
-    await this.apiContext.dispose();
+    if (this.initialized) {
+      await this.apiContext.dispose();
+      this.initialized = false;
+    }
   }
 
   async register(account: {
@@ -28,12 +40,12 @@ export class APIHelper {
     lastName: string;
     username: string;
   }) {
-    const response = await this.apiContext.post('/auth/register', { data: account });
+    const response = await this.context.post('/auth/register', { data: account });
     return { status: response.status(), data: await response.json() };
   }
 
   async login(email: string, password: string, rememberMe = true) {
-    const response = await this.apiContext.post('/auth/login', {
+    const response = await this.context.post('/auth/login', {
       data: { email, password, rememberMe },
     });
     const cookies = response.headers()['set-cookie'] || '';
@@ -41,17 +53,17 @@ export class APIHelper {
   }
 
   async verifyAccount(email: string, otp: string) {
-    const response = await this.apiContext.patch('/auth/verify-account', { data: { email, otp } });
+    const response = await this.context.patch('/auth/verify-account', { data: { email, otp } });
     return { status: response.status(), data: await response.json() };
   }
 
   async resendOTP(email: string) {
-    const response = await this.apiContext.post('/auth/verify-account/resend-otp', { data: { email } });
+    const response = await this.context.post('/auth/verify-account/resend-otp', { data: { email } });
     return { status: response.status(), data: await response.json() };
   }
 
   async refreshToken(refreshToken: string) {
-    const response = await this.apiContext.patch('/auth/refresh-token', {
+    const response = await this.context.patch('/auth/refresh-token', {
       headers: { Cookie: `refreshToken=${refreshToken}` },
     });
     return { status: response.status(), data: await response.json() };
@@ -59,14 +71,14 @@ export class APIHelper {
 
   async logout(refreshToken: string, fromAll = false) {
     const endpoint = fromAll ? '/auth/logout-all' : '/auth/logout';
-    const response = await this.apiContext.post(endpoint, {
+    const response = await this.context.post(endpoint, {
       headers: { Cookie: `refreshToken=${refreshToken}` },
     });
     return { status: response.status(), data: await response.json() };
   }
 
   async getProfile(accessToken: string) {
-    const response = await this.apiContext.get('/users/profile', {
+    const response = await this.context.get('/users/profile', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     return { status: response.status(), data: await response.json() };
@@ -76,14 +88,14 @@ export class APIHelper {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set('page', params.page.toString());
     if (params?.limit) searchParams.set('limit', params.limit.toString());
-    const response = await this.apiContext.get(`/chats?${searchParams}`, {
+    const response = await this.context.get(`/chats?${searchParams}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     return { status: response.status(), data: await response.json() };
   }
 
   async createGroup(accessToken: string, data: { participants: string[]; groupName: string; groupImg?: string }) {
-    const response = await this.apiContext.post('/chats/create-group', {
+    const response = await this.context.post('/chats/create-group', {
       headers: { Authorization: `Bearer ${accessToken}` },
       data,
     });
@@ -91,7 +103,7 @@ export class APIHelper {
   }
 
   async sendMessage(accessToken: string, data: { chatId?: string; content: string; sendTo: string }) {
-    const response = await this.apiContext.post('/messages', {
+    const response = await this.context.post('/messages', {
       headers: { Authorization: `Bearer ${accessToken}` },
       data,
     });
