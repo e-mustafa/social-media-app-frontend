@@ -7,13 +7,14 @@ import { APP_ROUTES } from '@/shared/config/app-configs';
 import { MessageSquareIcon, PlusIcon, UsersIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { CallScreenModal, CallType } from '../components/call-screen-modal';
 import { ChatInfoDrawer } from '../components/chat-info-drawer';
 import { ChatRoom } from '../components/chat-room';
 import { ChatSidebar } from '../components/chat-sidebar';
 import { useChats } from '../hooks/use-chat';
 import { useChatMessages } from '../hooks/use-chat-messages';
+import { useUserById } from '../hooks/use-user-search';
 import { useChatDialogStore } from '../store/useChatDialogStore';
 import { useSocketStore } from '../store/useSocketStore';
 import { ChatLiveStatus, IChat, IMessageAttachment } from '../types/chat.types';
@@ -43,6 +44,7 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 		typingUsers,
 		sendTyping,
 		markAsSeen,
+		handleFirstMessageSent,
 	} = useSocketStore();
 
 	const { setNewConversationOpen, setCreateGroupOpen } = useChatDialogStore();
@@ -80,24 +82,37 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 			? chats.find((chat) => !chat.isGroup && chat.participants?.some((p) => (p._id || p.id) === recipientIdParam))
 			: undefined);
 
-	// Create a minimal conversation object for new chats with recipientId
+	// Fetch recipient user info for new conversations (when no existing chat found)
+	const { data: recipientUserResponse } = useUserById(recipientIdParam && !activeConversation ? recipientIdParam : undefined);
+	const recipientUser = recipientUserResponse?.data;
+
+	// Temporary chatId for new conversations (before backend creates the real one)
+	const temporaryChatId = recipientIdParam && !activeConversation ? `new-${recipientIdParam}` : undefined;
+
+	// Create a conversation object for new chats with recipientId
 	const newChatConversation: IChat | undefined =
 		recipientIdParam && !activeConversation
 			? {
-					_id: 'new',
-					id: 'new',
-					participants: chats
-						.flatMap((c) => c.participants)
-						.filter((p) => (p._id || p.id) === recipientIdParam)
-						.slice(0, 1),
+					_id: temporaryChatId || 'new',
+					id: temporaryChatId || 'new',
+					participants: recipientUser
+						? [
+								{
+									_id: recipientUser._id,
+									id: recipientUser._id,
+									firstName: recipientUser.firstName,
+									lastName: recipientUser.lastName,
+									username: recipientUser.username,
+									avatar: recipientUser.avatar,
+								},
+							]
+						: [],
 					isGroup: false,
 				}
 			: undefined;
 
-	// Only resolve a chatId if we have an explicit conversation to show
-	const resolvedChatId = hasExplicitConversation
-		? conversationId || activeConversation?._id || activeConversation?.id
-		: undefined;
+	// Resolve chatId: use conversationId for existing, temporaryChatId for new conversations
+	const resolvedChatId = conversationId || activeConversation?._id || activeConversation?.id || temporaryChatId;
 
 	const { isLoading: isLoadingMessages } = useChatMessages(resolvedChatId || undefined);
 
@@ -115,6 +130,30 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 		};
 	}, [resolvedChatId, setActiveChat, joinChat, leaveChat]);
 
+	// Handle transition from temporary chatId to real chatId when first message is acknowledged
+	useEffect(() => {
+		if (!temporaryChatId || !activeConversation) return;
+
+		const handleMessageSent = (message: { chatId: string; clientTempId?: string }) => {
+			if (message.chatId && message.chatId !== temporaryChatId) {
+				handleFirstMessageSent(message.chatId, temporaryChatId);
+				// Navigate to the real conversation URL
+				router.push(`${APP_ROUTES.chat}/${message.chatId}`, { scroll: false });
+			}
+		};
+
+		const socket = useSocketStore.getState().socket;
+		if (socket?.connected) {
+			socket.on('message:sent', handleMessageSent);
+		}
+
+		return () => {
+			if (socket?.connected) {
+				socket.off('message:sent', handleMessageSent);
+			}
+		};
+	}, [temporaryChatId, activeConversation, router, handleFirstMessageSent]);
+
 	const currentMessages = activeChatId ? messages[activeChatId] || [] : [];
 
 	const isTyping = activeChatId ? (typingUsers[activeChatId]?.length || 0) > 0 : false;
@@ -124,8 +163,8 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 	const otherParticipantId =
 		activeConversation?.participants?.find((p) => (p._id || p.id) !== user?.id)?._id ||
 		activeConversation?.participants?.find((p) => (p._id || p.id) !== user?.id)?.id ||
-		activeConversation?.participants?.[0]?._id ||
-		activeConversation?.participants?.[0]?.id ||
+		newChatConversation?.participants?.[0]?._id ||
+		newChatConversation?.participants?.[0]?.id ||
 		'';
 
 	// Automatically trigger markAsSeen when opening chat, receiving messages, or focusing tab
@@ -160,21 +199,25 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 		router.push(APP_ROUTES.chat);
 	};
 
-	const handleSendMessage = (content: string, attachments?: IMessageAttachment[]) => {
-		const sendTo = recipientIdParam || otherParticipantId;
+	const handleSendMessage = useCallback(
+		(content: string, attachments?: IMessageAttachment[]) => {
+			const sendTo = recipientIdParam || otherParticipantId;
+			const chatIdToUse = activeChatId || temporaryChatId || '';
 
-		sendMessage({
-			chatId: activeChatId || '',
-			content,
-			attachments,
-			sender: {
-				_id: user?.id || '',
-				name: user?.name,
-				avatar: user?.avatar,
-			},
-			sendTo,
-		});
-	};
+			sendMessage({
+				chatId: chatIdToUse,
+				content,
+				attachments,
+				sender: {
+					_id: user?.id || '',
+					name: user?.name,
+					avatar: user?.avatar,
+				},
+				sendTo,
+			});
+		},
+		[recipientIdParam, otherParticipantId, activeChatId, temporaryChatId, sendMessage, user]
+	);
 
 	const handleStartTyping = () => {
 		if (activeChatId) {

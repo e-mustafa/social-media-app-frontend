@@ -13,7 +13,8 @@ export const CHAT_QUERY_KEYS = {
 /**
  * Helper utility to extract chatId safely regardless of backend payload structure
  */
-const extractChatId = (message: IMessage): string | undefined => {
+const extractChatId = (message: IMessage & { chatId?: string }): string | undefined => {
+	if (message.chatId) return message.chatId;
 	if (typeof message.chat === 'string') return message.chat;
 	if (typeof message.chat === 'object' && message.chat !== null) {
 		return message.chat._id || message.chat.id;

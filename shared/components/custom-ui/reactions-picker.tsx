@@ -166,7 +166,7 @@ export function ReactionsPicker({
 		<Popover open={isOpen} onOpenChange={setIsOpen}>
 			<PopoverTrigger asChild>
 				<div
-					className={cn('relative inline-flex', className)}
+					className={cn('relative inline-flex items-center', className)}
 					onMouseEnter={() => {
 						clearCloseTimer();
 						if (!disabled) setIsOpen(true);

@@ -1,26 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useRouter } from '@/i18n/navigation';
-import { XIcon, SearchIcon, Loader2Icon, UserIcon, UsersIcon, CheckIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	DialogDescription,
-} from '@/shared/components/ui/dialog';
-import { Input } from '@/shared/components/ui/input';
-import { Button } from '@/shared/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/components/ui/avatar';
+import { Button } from '@/shared/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog';
+import { Input } from '@/shared/components/ui/input';
 import { ScrollArea } from '@/shared/components/ui/scroll-area';
 import { Separator } from '@/shared/components/ui/separator';
-import { cn } from '@/shared/utils/utils';
-import { useSearchFriends, getFlattenedUsers } from '../hooks/use-user-search';
-import { useStartDirectChat } from '../hooks/use-chat-actions';
-import { useAuth } from '@/features/auth/hooks/use-auth';
 import { APP_ROUTES } from '@/shared/config/app-configs';
+import { cn } from '@/shared/utils/utils';
+import { CheckIcon, Loader2Icon, SearchIcon, UserIcon, UsersIcon, XIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { useStartDirectChat } from '../hooks/use-chat-actions';
+import { getFlattenedUsers, useSearchFriends } from '../hooks/use-user-search';
 
 interface NewConversationDialogProps {
 	open: boolean;
@@ -118,13 +112,14 @@ export function NewConversationDialog({ open, onOpenChange }: NewConversationDia
 										className={cn(
 											'flex w-full items-center gap-3 p-3 rounded-xl transition-colors',
 											'hover:bg-muted/50',
-											selectedUserId === friend._id && 'bg-brand-primary/10'
+											selectedUserId === friend._id && 'bg-brand-primary/10',
 										)}
 									>
 										<Avatar className='size-10'>
 											<AvatarImage src={friend.avatar?.url} alt={friend.firstName} />
 											<AvatarFallback>
-												{friend.firstName?.[0]}{friend.lastName?.[0]}
+												{friend.firstName?.[0]}
+												{friend.lastName?.[0]}
 											</AvatarFallback>
 										</Avatar>
 										<div className='min-w-0 flex-1'>
@@ -135,9 +130,7 @@ export function NewConversationDialog({ open, onOpenChange }: NewConversationDia
 												<p className='truncate text-xs text-muted-foreground'>@{friend.username}</p>
 											)}
 										</div>
-										{selectedUserId === friend._id && (
-											<CheckIcon className='size-5 text-brand-primary shrink-0' />
-										)}
+										{selectedUserId === friend._id && <CheckIcon className='size-5 text-brand-primary shrink-0' />}
 									</button>
 								))}
 							</div>
@@ -167,9 +160,7 @@ export function NewConversationDialog({ open, onOpenChange }: NewConversationDia
 									disabled={isFetchingNextPage}
 									className='rounded-xl'
 								>
-									{isFetchingNextPage ? (
-										<Loader2Icon className='size-4 mr-2 animate-spin' />
-									) : null}
+									{isFetchingNextPage ? <Loader2Icon className='size-4 mr-2 animate-spin' /> : null}
 									{t('common.loadMore') || 'Load more'}
 								</Button>
 							</div>
@@ -205,7 +196,11 @@ export function NewConversationDialog({ open, onOpenChange }: NewConversationDia
 function MessageSquareIcon({ className }: { className?: string }) {
 	return (
 		<svg className={className} fill='none' viewBox='0 0 24 24' stroke='currentColor' strokeWidth={2}>
-			<path strokeLinecap='round' strokeLinejoin='round' d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' />
+			<path
+				strokeLinecap='round'
+				strokeLinejoin='round'
+				d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
+			/>
 		</svg>
 	);
 }
