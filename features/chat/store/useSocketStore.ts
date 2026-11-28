@@ -35,9 +35,11 @@ interface SocketState {
 	sendTyping: (payload: TypingPayload) => void;
 	setInitialMessages: (chatId: string, messages: IMessage[]) => void;
 	markAsSeen: (chatId: string, senderId: string) => void;
+	handleFirstMessageSent: (realChatId: string, temporaryChatId: string) => void;
 }
 
-const extractChatId = (message: Partial<IMessage> & { conversationId?: string }): string | undefined => {
+const extractChatId = (message: Partial<IMessage> & { conversationId?: string; chatId?: string }): string | undefined => {
+	if (message.chatId) return message.chatId;
 	if (message.conversationId) return message.conversationId;
 	if (typeof message.chat === 'string') return message.chat;
 	if (typeof message.chat === 'object' && message.chat !== null) {
@@ -219,6 +221,18 @@ export const useSocketStore = create<SocketState>((set, get) => ({
 			});
 		});
 
+		// Handle first message acknowledgment for new conversations
+		// Backend emits 'message:sent' to sender with the real chatId after creating the conversation
+		socketInstance.on('message:sent', (message: ExtendedMessage) => {
+			const realChatId = extractChatId(message);
+			const tempChatId = get().activeChatId;
+
+			// If we have a temporary chatId (starts with 'new-') and received a real chatId, migrate
+			if (realChatId && tempChatId && tempChatId.startsWith('new-') && realChatId !== tempChatId) {
+				get().handleFirstMessageSent(realChatId, tempChatId);
+			}
+		});
+
 		set({ socket: socketInstance });
 	},
 
@@ -340,5 +354,60 @@ export const useSocketStore = create<SocketState>((set, get) => ({
 				return notificationChatId !== chatId;
 			}),
 		}));
+	},
+
+	handleFirstMessageSent: (realChatId: string, temporaryChatId: string) => {
+		const { socket } = get();
+
+		set((state) => {
+			// Migrate messages from temporary chatId to real chatId
+			const temporaryMessages = state.messages[temporaryChatId] || [];
+			const realMessages = state.messages[realChatId] || [];
+
+			// Merge messages, avoiding duplicates by clientTempId
+			const messageMap = new Map<string, IMessage>();
+
+			// Add real messages first
+			realMessages.forEach((msg) => {
+				const id = msg._id || msg.id;
+				if (id) messageMap.set(id, msg);
+			});
+
+			// Add/replace with temporary messages (optimistic ones that match clientTempId)
+			temporaryMessages.forEach((msg) => {
+				const id = msg._id || msg.id;
+				if (id) {
+					// If this is an optimistic message with clientTempId, check if real message already exists
+					if (msg.clientTempId && messageMap.has(msg.clientTempId)) {
+						// Real message already exists, skip the optimistic one
+						return;
+					}
+					messageMap.set(id, msg);
+				}
+			});
+
+			const mergedMessages = Array.from(messageMap.values()).sort(
+				(a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+			);
+
+			// Create new messages object without the temporary chatId
+			const remainingMessages = Object.fromEntries(
+				Object.entries(state.messages).filter(([key]) => key !== temporaryChatId),
+			);
+
+			return {
+				messages: {
+					...remainingMessages,
+					[realChatId]: mergedMessages,
+				},
+				activeChatId: realChatId,
+			};
+		});
+
+		// Leave temporary room and join real room
+		if (socket?.connected) {
+			socket.emit('chat:leave', temporaryChatId);
+			socket.emit('chat:join', realChatId);
+		}
 	},
 }));

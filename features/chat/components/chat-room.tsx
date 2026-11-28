@@ -420,7 +420,7 @@ function MessageBubble({ message }: { message: IMessage }) {
 			>
 				{message.content && <p className='whitespace-pre-wrap break-words text-sm leading-6'>{message.content}</p>}
 				{visibleAttachments.length > 0 && (
-					<div className='grid grid-cols-2 gap-2'>
+					<div className='grid grid-cols-1 gap-2'>
 						{visibleAttachments.map((attachment) => {
 							if (attachment.type === 'audio')
 								return (
