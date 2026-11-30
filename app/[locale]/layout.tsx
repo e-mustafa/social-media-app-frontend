@@ -38,19 +38,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	// Fetch server-side translations dynamically targeting a 'Metadata' namespace in your JSON
 	const t = await getTranslations({ locale, namespace: 'metadata' });
 	const siteUrl = configEnv.appUrl;
-	const imageUrl = `${siteUrl}/opengraph-image.jpg`;
+	const imageUrl = `/opengraph-image.jpg`;
 	return {
 		title: t('title'),
 		description: t('description'),
 		metadataBase: new URL(siteUrl),
 		icons: {
-			icon: `${siteUrl}/favicon.ico`, // Explicitly defining shortcut icons
-			apple: `${siteUrl}/apple-touch-icon.png`, // Optional: for iOS home screen bookmarks
+			icon: `/favicon.ico`, // Explicitly defining shortcut icons
+			apple: `/apple-touch-icon.png`, // Optional: for iOS home screen bookmarks
 		},
 		openGraph: {
 			title: t('title'),
 			description: t('description'),
-			url: `${siteUrl}/${locale}`,
+			url: `/${locale}`,
 			siteName: t('siteName'),
 			locale: locale === 'ar' ? 'ar_EG' : 'en_US',
 			type: 'website',
