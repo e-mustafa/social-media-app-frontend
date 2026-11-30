@@ -40,7 +40,7 @@ export function Navbar() {
 	const { user, isAuthed, logout } = useAuth();
 
 	const avatarUrl =
-		(user?.avatar && user?.avatar.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
+		(user?.avatar && user?.avatar?.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
 
 	const navItems = [
 		{ id: 'home', label: t('posts.feedTitle'), icon: LayoutDashboardIcon, href: APP_ROUTES.home },

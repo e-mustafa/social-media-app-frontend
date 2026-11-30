@@ -19,8 +19,8 @@ export type UserProfile = ProfileInput & {
 	id: string;
 	name?: string;
 	age?: number;
-	avatar: UserImage;
-	covers: UserImage[];
+	avatar: UserImage | null;
+	covers: UserImage[] | null;
 	visitCount: number;
 	verified: null | Date;
 	

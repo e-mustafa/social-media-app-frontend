@@ -25,7 +25,7 @@ export default function FriendsScreen({ currentUserId }: FriendsScreenProps) {
 	const [activeTab, setActiveTab] = useState<'all' | 'received' | 'sent'>('all');
 
 	const avatarUrl =
-		(user?.avatar && user?.avatar.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
+		(user?.avatar && user?.avatar?.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
 
 	return (
 		<div className='w-full page-animation'>

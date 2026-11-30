@@ -31,7 +31,7 @@ export const APP_ROUTES = {
 
 export const tokenOptions = {
 	httpOnly: true,
-	secure: true,
+	secure: process.env.NODE_ENV === 'production',
 	sameSite: 'lax' as const,
 	maxAge: 60 * 60 * 15, // 15 minutes
 };

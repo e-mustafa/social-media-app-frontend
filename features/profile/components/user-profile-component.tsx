@@ -115,7 +115,7 @@ export default function UserProfileComponent() {
 
 	// Derived State: Calculate avatar URL dynamically from the current query cache
 	const avatar =
-		user?.avatar.url || (user?.gender === 0 ? defaultImages?.avatarMale || '' : defaultImages?.avatarFemale || '');
+		user?.avatar?.url || (user?.gender === 0 ? defaultImages?.avatarMale || '' : defaultImages?.avatarFemale || '');
 
 	// Derived State: Calculate covers array dynamically from the current query cache
 	const covers =
@@ -130,12 +130,11 @@ export default function UserProfileComponent() {
 
 	const handleReplaceCover = () => {
 		setUploadTarget('replace');
-		setReplaceCover(user?.covers[currentCoverIndex]?.id || '');
+		setReplaceCover(user?.covers?.[currentCoverIndex]?.id || '');
 	};
 
 	const removeCover = () => {
 		if (!user || !user.covers || !user.covers[currentCoverIndex]) return;
-		// تمرير رابط الصورة المراد حذفها للباك اند
 		deleteCover(user.covers[currentCoverIndex]?.id);
 	};
 

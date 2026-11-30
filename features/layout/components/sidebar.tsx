@@ -89,7 +89,7 @@ export function Sidebar({ isCollapsed = false, onToggle, isMobileMenuOpen = fals
 	];
 
 	const avatarUrl =
-		(user?.avatar && user?.avatar.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
+		(user?.avatar && user?.avatar?.url) || (user?.gender === 1 ? defaultImages.avatarFemale : defaultImages.avatarMale);
 
 	const CollapseIcon = isRTL ? ChevronLeftIcon : ChevronRightIcon;
 
