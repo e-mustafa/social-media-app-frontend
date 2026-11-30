@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { generateTestAccount, registerViaAPI, verifyAccountViaAPI } from '../../test-utils/test-accounts';
+import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, loginViaAPI } from '../../test-utils/test-accounts';
 import { io, Socket } from 'socket.io-client';
 
 test.describe('New Conversation Flow', () => {
@@ -19,23 +19,13 @@ test.describe('New Conversation Flow', () => {
     await registerViaAPI(receiverAccount);
     await verifyAccountViaAPI(receiverAccount.email, '123456');
 
-    const senderLogin = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: senderAccount.email, password: senderAccount.password, rememberMe: true }),
-    });
-    const senderData = await senderLogin.json();
-    senderToken = senderData.data?.accessToken;
-    senderId = senderData.data?.user?.id || '';
+    const senderLogin = await loginViaAPI(senderAccount.email, senderAccount.password);
+    senderToken = senderLogin.tokens!.accessToken;
+    senderId = senderLogin.data?.user?.id || '';
 
-    const receiverLogin = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: receiverAccount.email, password: receiverAccount.password, rememberMe: true }),
-    });
-    const receiverData = await receiverLogin.json();
-    receiverToken = receiverData.data?.accessToken;
-    receiverId = receiverData.data?.user?.id || '';
+    const receiverLogin = await loginViaAPI(receiverAccount.email, receiverAccount.password);
+    receiverToken = receiverLogin.tokens!.accessToken;
+    receiverId = receiverLogin.data?.user?.id || '';
   });
 
   test.afterAll(async () => {
@@ -44,8 +34,9 @@ test.describe('New Conversation Flow', () => {
   });
 
   test('existing conversations work', async () => {
-    senderSocket = io('http://localhost:3500', { auth: { token: `Bearer ${senderToken}` }, transports: ['websocket', 'polling'] });
-    receiverSocket = io('http://localhost:3500', { auth: { token: `Bearer ${receiverToken}` }, transports: ['websocket', 'polling'] });
+    // Backend Socket.IO runs on same port as HTTP (3000)
+    senderSocket = io('http://localhost:3000', { auth: { token: `Bearer ${senderToken}` }, transports: ['websocket', 'polling'] });
+    receiverSocket = io('http://localhost:3000', { auth: { token: `Bearer ${receiverToken}` }, transports: ['websocket', 'polling'] });
 
     await Promise.all([
       new Promise<void>(r => { senderSocket.on('connect', r); setTimeout(r, 5000); }),
@@ -112,8 +103,9 @@ test.describe('New Conversation Flow', () => {
   });
 
   test('sidebar and React Query remain synchronized', async () => {
+    const senderLogin = await loginViaAPI('conv_sender', 'TestPass123!');
     const chatsResponse = await fetch('http://localhost:3000/api/v1/chats', {
-      headers: { Authorization: `Bearer ${senderToken}` },
+      headers: { Authorization: `Bearer ${senderLogin.tokens!.accessToken}` },
     });
     const chatsData = await chatsResponse.json();
 
@@ -131,11 +123,12 @@ test.describe('New Conversation Flow', () => {
   });
 
   test('group conversations work', async () => {
+    const senderLogin = await loginViaAPI('conv_sender', 'TestPass123!');
     const groupResponse = await fetch('http://localhost:3000/api/v1/chats/create-group', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${senderToken}`,
+        Authorization: `Bearer ${senderLogin.tokens!.accessToken}`,
       },
       body: JSON.stringify({
         participants: [receiverId],

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, resendOTPViaAPI } from '../../test-utils/test-accounts';
+import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, resendOTPViaAPI, loginViaAPI, createAuthHeader } from '../../test-utils/test-accounts';
 
 test.describe('Email Verification Flow', () => {
   test('valid verification token verifies account', async () => {
@@ -72,26 +72,11 @@ test.describe('Email Verification Flow', () => {
     const loginResult = await loginViaAPI(account.email, account.password);
     expect(loginResult.success).toBe(true);
 
-    const profileResult = await getProfileViaAPI(loginResult.data?.accessToken);
-    expect(profileResult.status).toBe(401);
-    expect(profileResult.data?.error?.context).toBe('Auth-middleware-user-not-verified');
+    const profileResponse = await fetch('http://localhost:3000/api/v1/users/profile', {
+      headers: { Authorization: createAuthHeader(loginResult.tokens!.accessToken) },
+    });
+    const profileData = await profileResponse.json();
+    expect(profileResponse.status).toBe(401);
+    expect(profileData.error?.context).toBe('Auth-middleware-user-not-verified');
   });
 });
-
-async function loginViaAPI(email: string, password: string) {
-  const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, rememberMe: true }),
-  });
-  const data = await response.json();
-  return { success: response.ok && data.success, data };
-}
-
-async function getProfileViaAPI(accessToken: string) {
-  const response = await fetch('http://localhost:3000/api/v1/users/profile', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  const data = await response.json();
-  return { status: response.status, data };
-}

@@ -49,12 +49,14 @@ test.describe('Protected and Guest Navigation', () => {
 
   test('localized Arabic routes work', async ({ page }) => {
     await page.goto('/ar');
+    await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   });
 
   test('localized English routes work', async ({ page }) => {
     await page.goto('/en');
+    await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });

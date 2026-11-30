@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { generateTestAccount, registerViaAPI, verifyAccountViaAPI } from '../../test-utils/test-accounts';
+import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, loginViaAPI, extractTokensFromCookies, createAuthHeader } from '../../test-utils/test-accounts';
 
 test.describe('Login Flow', () => {
   test('valid credentials login successfully', async () => {
@@ -7,18 +7,14 @@ test.describe('Login Flow', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
+    const result = await loginViaAPI(account.email, account.password);
 
-    const data = await response.json();
-    expect(response.ok).toBe(true);
-    expect(data.success).toBe(true);
-    expect(data.data?.accessToken).toBeTruthy();
-    expect(data.data?.refreshToken).toBeTruthy();
+    expect(result.success).toBe(true);
+    expect(result.data?.success).toBe(true);
+    expect(result.tokens?.accessToken).toBeTruthy();
+    expect(result.tokens?.refreshToken).toBeTruthy();
+    expect(result.tokens?.accessTokenCookie).toBeTruthy();
+    expect(result.tokens?.refreshTokenCookie).toBeTruthy();
   });
 
   test('invalid credentials rejected', async () => {
@@ -26,36 +22,25 @@ test.describe('Login Flow', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: 'WrongPass123!', rememberMe: true }),
-    });
+    const result = await loginViaAPI(account.email, 'WrongPass123!');
 
-    const data = await response.json();
-    expect(response.ok).toBe(false);
-    expect(data.success).toBe(false);
-    expect(data.message).toContain('Invalid Credentials');
+    expect(result.success).toBe(false);
+    expect(result.data?.success).toBe(false);
+    expect(result.data?.message).toContain('Invalid Credentials');
   });
 
   test('unverified account can login but profile access fails', async () => {
     const account = generateTestAccount('login_unverified');
     await registerViaAPI(account);
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
+    const loginResult = await loginViaAPI(account.email, account.password);
 
-    const loginData = await loginResponse.json();
-    expect(loginResponse.ok).toBe(true);
-    expect(loginData.success).toBe(true);
-    expect(loginData.data?.accessToken).toBeTruthy();
+    expect(loginResult.success).toBe(true);
+    expect(loginResult.tokens?.accessToken).toBeTruthy();
 
+    // Use Authorization header (backend supports both cookies and Bearer token)
     const profileResponse = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${loginData.data.accessToken}` },
+      headers: { Authorization: createAuthHeader(loginResult.tokens!.accessToken) },
     });
 
     const profileData = await profileResponse.json();
@@ -68,26 +53,15 @@ test.describe('Login Flow', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-    });
-
-    const data = await response.json();
-    expect(response.ok).toBe(true);
+    const result = await loginViaAPI(account.email, account.password);
+    expect(result.success).toBe(true);
   });
 
   test('backend errors handled gracefully', async () => {
-    const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'nonexistent@example.com', password: 'pass', rememberMe: true }),
-    });
+    const result = await loginViaAPI('nonexistent@example.com', 'pass');
 
-    const data = await response.json();
-    expect(response.ok).toBe(false);
-    expect(data.success).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.data?.success).toBe(false);
   });
 
   test('successful login sets HttpOnly cookies', async () => {
@@ -95,16 +69,10 @@ test.describe('Login Flow', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
+    const result = await loginViaAPI(account.email, account.password);
 
-    const cookies = response.headers.get('set-cookie') || '';
-    expect(cookies).toContain('access-token');
-    expect(cookies).toContain('refresh-token');
-    expect(cookies).toContain('HttpOnly');
+    expect(result.cookies).toContain('access-token');
+    expect(result.cookies).toContain('refresh-token');
+    expect(result.cookies).toContain('HttpOnly');
   });
 });

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { generateTestAccount, registerViaAPI, verifyAccountViaAPI } from '../../test-utils/test-accounts';
+import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, loginViaAPI, createAuthHeader } from '../../test-utils/test-accounts';
 
 test.describe('Session Persistence', () => {
   test('browser refresh while authenticated maintains session', async () => {
@@ -7,26 +7,16 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
-    const cookies = loginResponse.headers.get('set-cookie') || '';
-    const refreshToken = cookies.match(/refreshToken=([^;]+)/)?.[1];
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const profileResponse1 = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}`, Cookie: `refreshToken=${refreshToken}` },
-      credentials: 'include',
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
     expect(profileResponse1.ok).toBe(true);
 
     const profileResponse2 = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}`, Cookie: `refreshToken=${refreshToken}` },
-      credentials: 'include',
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
     expect(profileResponse2.ok).toBe(true);
   });
@@ -36,14 +26,8 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const protectedEndpoints = [
       '/users/profile',
@@ -53,7 +37,7 @@ test.describe('Session Persistence', () => {
 
     for (const endpoint of protectedEndpoints) {
       const response = await fetch(`http://localhost:3000/api/v1${endpoint}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: { Authorization: createAuthHeader(accessToken) },
       });
       expect(response.ok).toBe(true);
     }
@@ -64,19 +48,11 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const cookies = loginResponse.headers.get('set-cookie') || '';
-    const refreshToken = cookies.match(/refreshToken=([^;]+)/)?.[1];
-    const accessToken = (await loginResponse.json()).data?.accessToken;
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const response = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}`, Cookie: `refreshToken=${refreshToken}` },
-      credentials: 'include',
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
 
     expect(response.ok).toBe(true);
@@ -87,22 +63,16 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const publicResponse = await fetch('http://localhost:3000/api/v1/posts', {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
     expect(publicResponse.ok).toBe(true);
 
     const protectedResponse = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
     expect(protectedResponse.ok).toBe(true);
   });
@@ -112,24 +82,16 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
-    const cookies = loginResponse.headers.get('set-cookie') || '';
-    const refreshToken = cookies.match(/refreshToken=([^;]+)/)?.[1];
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     await fetch('http://localhost:3000/api/v1/auth/refresh-token', {
       method: 'PATCH',
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh-token=${loginResult.tokens!.refreshTokenCookie}` },
     });
 
     const response = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}`, Cookie: `refreshToken=${refreshToken}` },
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
 
     expect(response.ok).toBe(true);
@@ -140,17 +102,11 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const response = await fetch('http://localhost:3000/api/v1/users/profile', {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: createAuthHeader(accessToken) },
     });
 
     expect(response.ok).toBe(true);
@@ -161,26 +117,19 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const cookies = loginResponse.headers.get('set-cookie') || '';
-    const refreshToken = cookies.match(/refreshToken=([^;]+)/)?.[1];
+    const loginResult = await loginViaAPI(account.email, account.password);
 
     const refreshResponse = await fetch('http://localhost:3000/api/v1/auth/refresh-token', {
       method: 'PATCH',
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh-token=${loginResult.tokens!.refreshTokenCookie}` },
       credentials: 'include',
     });
 
     expect(refreshResponse.ok).toBe(true);
     const newCookies = refreshResponse.headers.get('set-cookie') || '';
-    const newRefreshToken = newCookies.match(/refreshToken=([^;]+)/)?.[1];
+    const newRefreshToken = newCookies.match(/refresh-token=([^;]+)/)?.[1];
     expect(newRefreshToken).toBeTruthy();
-    expect(newRefreshToken).not.toBe(refreshToken);
+    expect(newRefreshToken).not.toBe(loginResult.tokens?.refreshTokenCookie);
   });
 
   test('concurrent requests across components handled', async () => {
@@ -188,14 +137,8 @@ test.describe('Session Persistence', () => {
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    const accessToken = loginData.data?.accessToken;
+    const loginResult = await loginViaAPI(account.email, account.password);
+    const accessToken = loginResult.tokens!.accessToken;
 
     const endpoints = [
       '/users/profile',
@@ -207,7 +150,7 @@ test.describe('Session Persistence', () => {
 
     const promises = endpoints.map(endpoint =>
       fetch(`http://localhost:3000/api/v1${endpoint}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: { Authorization: createAuthHeader(accessToken) },
       })
     );
 

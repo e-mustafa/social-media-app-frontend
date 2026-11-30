@@ -1,29 +1,21 @@
 import { test, expect } from '@playwright/test';
-import { generateTestAccount, registerViaAPI, verifyAccountViaAPI } from '../../test-utils/test-accounts';
+import { generateTestAccount, registerViaAPI, verifyAccountViaAPI, loginViaAPI } from '../../test-utils/test-accounts';
 import { io, Socket } from 'socket.io-client';
 type DisconnectReason = Socket.DisconnectReason;
-type DisconnectDescription = Error | { description: string; context?: unknown };
 
 test.describe('Socket.IO Integration', () => {
   let socket: Socket;
   let accessToken: string;
-  let refreshToken: string;
+  let refreshTokenCookie: string;
 
   test.beforeAll(async () => {
     const account = generateTestAccount('socket_conn');
     await registerViaAPI(account);
     await verifyAccountViaAPI(account.email, '123456');
 
-    const loginResponse = await fetch('http://localhost:3000/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: account.email, password: account.password, rememberMe: true }),
-      credentials: 'include',
-    });
-    const loginData = await loginResponse.json();
-    accessToken = loginData.data?.accessToken;
-    const cookies = loginResponse.headers.get('set-cookie') || '';
-    refreshToken = cookies.match(/refreshToken=([^;]+)/)?.[1] || '';
+    const loginResult = await loginViaAPI(account.email, account.password);
+    accessToken = loginResult.tokens!.accessToken;
+    refreshTokenCookie = loginResult.tokens!.refreshTokenCookie;
   });
 
   test.afterAll(async () => {
@@ -33,7 +25,8 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('connection after successful login works', async () => {
-    socket = io('http://localhost:3500', {
+    // Backend Socket.IO runs on same port as HTTP (3000)
+    socket = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
@@ -48,7 +41,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('authentication during socket connection validated', async () => {
-    const unauthSocket = io('http://localhost:3500', {
+    const unauthSocket = io('http://localhost:3000', {
       transports: ['websocket', 'polling'],
     });
 
@@ -62,7 +55,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('connection after page refresh works', async () => {
-    const newSocket = io('http://localhost:3500', {
+    const newSocket = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
@@ -78,7 +71,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('disconnection on logout', async () => {
-    const logoutSocket = io('http://localhost:3500', {
+    const logoutSocket = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
@@ -88,11 +81,12 @@ test.describe('Socket.IO Integration', () => {
       setTimeout(() => resolve(), 5000);
     });
 
+    // Logout using refresh-token cookie
     await fetch('http://localhost:3000/api/v1/auth/logout', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `refreshToken=${refreshToken}`,
+        Cookie: `refresh-token=${refreshTokenCookie}`,
       },
     });
 
@@ -105,7 +99,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('reconnection after access token refresh', async () => {
-    const refreshSocket = io('http://localhost:3500', {
+    const refreshSocket = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
@@ -115,9 +109,10 @@ test.describe('Socket.IO Integration', () => {
       setTimeout(() => resolve(), 5000);
     });
 
+    // Refresh token using refresh-token cookie
     const refreshResponse = await fetch('http://localhost:3000/api/v1/auth/refresh-token', {
       method: 'PATCH',
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh-token=${refreshTokenCookie}` },
     });
     const refreshData = await refreshResponse.json();
     const newAccessToken = refreshData.data?.accessToken;
@@ -134,7 +129,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('expired authentication credentials rejected', async () => {
-    const expiredSocket = io('http://localhost:3500', {
+    const expiredSocket = io('http://localhost:3000', {
       auth: { token: 'Bearer expired-token' },
       transports: ['websocket', 'polling'],
     });
@@ -164,11 +159,11 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('duplicate socket connections prevented', async () => {
-    const socket1 = io('http://localhost:3500', {
+    const socket1 = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
-    const socket2 = io('http://localhost:3500', {
+    const socket2 = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });
@@ -186,7 +181,7 @@ test.describe('Socket.IO Integration', () => {
   });
 
   test('duplicate event listeners not created', async () => {
-    const testSocket = io('http://localhost:3500', {
+    const testSocket = io('http://localhost:3000', {
       auth: { token: `Bearer ${accessToken}` },
       transports: ['websocket', 'polling'],
     });

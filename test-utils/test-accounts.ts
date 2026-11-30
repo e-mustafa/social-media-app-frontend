@@ -8,6 +8,20 @@ export interface TestAccount {
   username: string;
 }
 
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenCookie: string;
+  refreshTokenCookie: string;
+  tokenIdCookie: string;
+}
+
+export interface AuthSession {
+  account: TestAccount;
+  tokens: AuthTokens;
+  cookies: string;
+}
+
 export function generateTestAccount(prefix: string = 'test'): TestAccount {
   const timestamp = Date.now();
   const random = Math.random().toString(36).substring(2, 8);
@@ -46,7 +60,11 @@ export async function registerViaAPI(account: TestAccount, baseURL: string = 'ht
   return { success: response.ok && data.success, data, error: data.message };
 }
 
-export async function loginViaAPI(email: string, password: string, baseURL: string = 'http://localhost:3000/api/v1'): Promise<{ success: boolean; cookies?: string; data?: any; error?: string }> {
+/**
+ * Log in via API and return cookies and tokens.
+ * Uses credentials: 'include' to receive HttpOnly cookies from backend.
+ */
+export async function loginViaAPI(email: string, password: string, baseURL: string = 'http://localhost:3000/api/v1'): Promise<{ success: boolean; cookies?: string; data?: any; error?: string; tokens?: AuthTokens }> {
   const response = await fetch(`${baseURL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -55,7 +73,34 @@ export async function loginViaAPI(email: string, password: string, baseURL: stri
   });
   const data = await response.json();
   const cookies = response.headers.get('set-cookie') || '';
-  return { success: response.ok && data.success, cookies, data, error: data.message };
+  const tokens = extractTokensFromCookies(cookies, data.data);
+  return { success: response.ok && data.success, cookies, data, error: data.message, tokens };
+}
+
+/**
+ * Extract tokens from backend response and cookies.
+ * Backend returns accessToken/refreshToken in response body AND sets HttpOnly cookies.
+ */
+export function extractTokensFromCookies(cookies: string, responseData?: any): AuthTokens {
+  const accessToken = responseData?.accessToken || '';
+  const refreshToken = responseData?.refreshToken || '';
+  
+  const accessTokenCookie = extractCookieValue(cookies, 'access-token');
+  const refreshTokenCookie = extractCookieValue(cookies, 'refresh-token');
+  const tokenIdCookie = extractCookieValue(cookies, 'tokenId');
+  
+  return {
+    accessToken,
+    refreshToken,
+    accessTokenCookie,
+    refreshTokenCookie,
+    tokenIdCookie,
+  };
+}
+
+function extractCookieValue(cookies: string, name: string): string {
+  const match = cookies.match(new RegExp(`${name}=([^;]+)`));
+  return match ? match[1] : '';
 }
 
 export async function verifyAccountViaAPI(email: string, otp: string, baseURL: string = 'http://localhost:3000/api/v1'): Promise<{ success: boolean; data?: any; error?: string }> {
@@ -78,22 +123,51 @@ export async function resendOTPViaAPI(email: string, baseURL: string = 'http://l
   return { success: response.ok && data.success, data, error: data.message };
 }
 
-export async function logoutViaAPI(refreshToken: string, fromAll: boolean = false, baseURL: string = 'http://localhost:3000/api/v1'): Promise<{ success: boolean; error?: string }> {
-  const response = await fetch(`${baseURL}/auth/${fromAll ? 'logout-all' : 'logout'}`, {
+/**
+ * Log out via API using the refresh token from cookies.
+ * Backend reads refresh token from 'refresh-token' cookie.
+ * Returns the full Response object for tests to inspect cookies, status, etc.
+ */
+export async function logoutViaAPI(refreshTokenCookie: string, fromAll: boolean = false, baseURL: string = 'http://localhost:3000/api/v1'): Promise<Response> {
+  return fetch(`${baseURL}/auth/${fromAll ? 'logout-all' : 'logout'}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Cookie: `refreshToken=${refreshToken}`,
+      Cookie: `refresh-token=${refreshTokenCookie}`,
     },
     credentials: 'include',
   });
-  const data = await response.json();
-  return { success: response.ok && data.success, error: data.message };
 }
 
-export function getRefreshTokenFromCookies(cookies: string): string | null {
-  const match = cookies.match(/refreshToken=([^;]+)/);
-  return match ? match[1] : null;
+export function getAccessTokenCookie(cookies: string): string {
+  return extractCookieValue(cookies, 'access-token');
+}
+
+export function getRefreshTokenCookie(cookies: string): string {
+  return extractCookieValue(cookies, 'refresh-token');
+}
+
+export function getTokenIdCookie(cookies: string): string {
+  return extractCookieValue(cookies, 'tokenId');
+}
+
+/**
+ * Create a cookie header string from tokens for use in fetch requests.
+ */
+export function createCookieHeader(tokens: AuthTokens): string {
+  const parts = [];
+  if (tokens.accessTokenCookie) parts.push(`access-token=${tokens.accessTokenCookie}`);
+  if (tokens.refreshTokenCookie) parts.push(`refresh-token=${tokens.refreshTokenCookie}`);
+  if (tokens.tokenIdCookie) parts.push(`tokenId=${tokens.tokenIdCookie}`);
+  return parts.join('; ');
+}
+
+/**
+ * Create an Authorization header from access token.
+ * Backend accepts both cookies and Authorization header.
+ */
+export function createAuthHeader(accessToken: string): string {
+  return `Bearer ${accessToken}`;
 }
 
 export async function waitForCondition(
