@@ -1,7 +1,8 @@
 import { setFieldErrors } from '@/shared/utils/validations/field-errors';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
-import { IResponse } from '../types/index';
+import { IResponse } from '@/shared/types/index';
+import { getErrorDisplayMessage, isAppError, AppError } from '@/shared/utils/errors';
 
 type TFormResponseParams<T> = {
 	successMessage?: string;
@@ -15,25 +16,20 @@ export function formResponse<T extends Record<string, unknown>>(
 	form: UseFormReturn<T>,
 	{ successMessage = '', errorMessage = '', onSuccess, onError }: TFormResponseParams<T>,
 ) {
-	// set form errors from result
 	if (!result.success) {
 		if (result?.errors) {
 			setFieldErrors(result.errors.body, form);
-
-			// const bodyErrors = Object.keys(result?.errors?.body || {});
-			// const errors = result?.errors?.body;
-			// // set errors in form
-
-			// bodyErrors?.forEach((key) => {
-			// 	form.setError(key as keyof T, {
-			// 		type: 'manual',
-			// 		message: errors[key as keyof typeof errors] as string,
-			// 	});
-			// });
 		}
 		if (result.message) {
-			// عرض الخطأ القادم من Express أو السيرفر
-			toast.error(errorMessage || result.message);
+			const appError = new AppError({
+				message: result.message,
+				status: 400,
+				category: 'VALIDATION_ERROR',
+				errors: result.errors,
+				isOperational: true,
+			});
+			const displayMessage = getErrorDisplayMessage(appError);
+			toast.error(errorMessage || displayMessage);
 			onError?.();
 			return;
 		}
@@ -45,4 +41,14 @@ export function formResponse<T extends Record<string, unknown>>(
 
 		onSuccess?.();
 	}
+}
+
+export function handleFormError<T extends Record<string, unknown>>(
+	error: unknown,
+	form: UseFormReturn<T>,
+	{ errorMessage = '', onError }: Pick<TFormResponseParams<T>, 'errorMessage' | 'onError'> = {},
+) {
+	const displayMessage = isAppError(error) ? getErrorDisplayMessage(error) : (error instanceof Error ? error.message : 'An unexpected error occurred');
+	toast.error(errorMessage || displayMessage);
+	onError?.();
 }

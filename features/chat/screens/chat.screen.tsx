@@ -7,7 +7,7 @@ import { APP_ROUTES } from '@/shared/config/app-configs';
 import { MessageSquareIcon, PlusIcon, UsersIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CallScreenModal, CallType } from '../components/call-screen-modal';
 import { ChatInfoDrawer } from '../components/chat-info-drawer';
 import { ChatRoom } from '../components/chat-room';
@@ -83,7 +83,9 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 			: undefined);
 
 	// Fetch recipient user info for new conversations (when no existing chat found)
-	const { data: recipientUserResponse } = useUserById(recipientIdParam && !activeConversation ? recipientIdParam : undefined);
+	const { data: recipientUserResponse } = useUserById(
+		recipientIdParam && !activeConversation ? recipientIdParam : undefined,
+	);
 	const recipientUser = recipientUserResponse?.data;
 
 	// Temporary chatId for new conversations (before backend creates the real one)
@@ -216,7 +218,7 @@ function ChatScreenContent({ conversationId }: ChatScreenProps) {
 				sendTo,
 			});
 		},
-		[recipientIdParam, otherParticipantId, activeChatId, temporaryChatId, sendMessage, user]
+		[recipientIdParam, otherParticipantId, activeChatId, temporaryChatId, sendMessage, user],
 	);
 
 	const handleStartTyping = () => {

@@ -1,7 +1,7 @@
 import { setCookiesTokens } from '@/features/auth/services/manage-cookies';
 import { APP_ROUTES } from '@/shared/config/app-configs';
 import { configEnv } from '@/shared/config/env';
-import { ApiError } from '@/shared/utils/app-error';
+import { AppError, normalizeError } from '@/shared/utils/errors';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -29,14 +29,26 @@ export async function GET(req: Request) {
 		});
 
 		if (!tokenRes.ok) {
-			throw new ApiError('Failed to fetch token from Google', tokenRes.status);
+			throw new AppError({
+				message: 'Failed to fetch token from Google',
+				status: tokenRes.status,
+				category: 'AUTH_ERROR',
+				code: 'GOOGLE_TOKEN_FAILED',
+				isOperational: true,
+			});
 		}
 
 		const tokenData = await tokenRes.json();
 		const idToken = tokenData.id_token;
 
 		if (!idToken) {
-			throw new ApiError('Failed to get id_token from Google API', 400);
+			throw new AppError({
+				message: 'Failed to get id_token from Google API',
+				status: 400,
+				category: 'AUTH_ERROR',
+				code: 'GOOGLE_ID_TOKEN_MISSING',
+				isOperational: true,
+			});
 		}
 
 		const backendRes = await fetch(`${configEnv.apiBaseUrl}/auth/social-login/google`, {
@@ -46,61 +58,63 @@ export async function GET(req: Request) {
 		});
 
 		const contentType = backendRes.headers.get('content-type');
+		const backendData = await backendRes.json();
 		if (!backendRes.ok || !contentType || !contentType.includes('application/json')) {
-			const fallbackText = await backendRes.text().catch(() => 'Backend internal error');
-			throw new ApiError(fallbackText || 'Invalid backend server response', backendRes.status || 500);
+			// const fallbackText = await backendRes.text().catch(() => 'Backend internal error');
+			// throw new AppError({
+			// 	message: backendData.message || 'Invalid backend server response',
+			// 	status: backendRes.status || 500,
+			// 	category: backendRes.status >= 500 ? 'INTERNAL_ERROR' : 'AUTH_ERROR',
+			// 	code: 'GOOGLE_BACKEND_INVALID_RESPONSE',
+			// 	isOperational: backendRes.status < 500,
+			// });
 		}
 
-		const backendData = await backendRes.json();
 
 		if (!backendData.success) {
-			throw new ApiError(
-				backendData.message || 'Failed to authenticate with backend',
-				backendRes.status || 500,
-				backendData.errors,
-			);
+			throw new AppError({
+				message: backendData.message || 'Failed to authenticate with backend',
+				status: backendRes.status || 500,
+				category: 'AUTH_ERROR',
+				code: backendData.error?.code || 'GOOGLE_BACKEND_AUTH_FAILED',
+				errors: backendData.errors,
+				context: backendData.error?.context,
+				isOperational: true,
+			});
 		}
 
-		// await setCookiesTokens(backendData.data);
-
-		// 1. Initialize the redirect response targeting the absolute environment application URL
 		const successRedirectUrl = new URL(`/${locale}${APP_ROUTES.home}`, configEnv.appUrl);
 		const response = NextResponse.redirect(successRedirectUrl);
 
 		await setCookiesTokens(backendData.data, { store: response.cookies });
 
-		// const cookieOptions = {
-		// 	httpOnly: true,
-		// 	secure: true,
-		// 	sameSite: 'lax' as const,
-		// };
-
-		// const { accessToken, refreshToken, tokenId, accessExpiration, refreshExpiration } = backendData.data;
-
-		// if (accessToken) {
-		// 	response.cookies.set(configEnv.tokens.keys.accessToken, accessToken, {
-		// 		...cookieOptions,
-		// 		maxAge: accessExpiration || 60 * 15,
-		// 	});
-		// }
-		// if (refreshToken) {
-		// 	response.cookies.set(configEnv.tokens.keys.refreshToken, refreshToken, {
-		// 		...cookieOptions,
-		// 		maxAge: refreshExpiration || 60 * 60 * 24 * 7,
-		// 	});
-		// }
-		// if (tokenId) {
-		// 	response.cookies.set(configEnv.tokens.keys.tokenId, tokenId, cookieOptions);
-		// }
-
-		// 2. Mutate the response object's cookies store explicitly to guarantee continuous injection
-		// await setCookiesTokens(backendData.data, { store: response.cookies });
-
 		return response;
 	} catch (error) {
-		console.error('Google callback critical error:', error);
+		const normalizedError = normalizeError(error);
+		console.log(normalizedError);
+		console.error('Google callback error:', {
+			message: normalizedError.message,
+			status: normalizedError.status,
+			category: normalizedError.category,
+			code: normalizedError.code,
+			context: normalizedError.context,
+		});
 
-		const errorRedirectUrl = new URL(`/${locale}${APP_ROUTES.login}?error=AuthenticationFailed`, configEnv.appUrl);
+		const errorRedirectUrl = new URL(`/${locale}${APP_ROUTES.login}`, configEnv.appUrl);
+
+		if (normalizedError.code) {
+			errorRedirectUrl.searchParams.set('errorCode', normalizedError.code);
+		}
+		if (normalizedError.message) {
+			errorRedirectUrl.searchParams.set('errorMessage', normalizedError.message);
+		}
+		if (normalizedError.status) {
+			errorRedirectUrl.searchParams.set('errorStatus', String(normalizedError.status));
+		}
+		if (normalizedError.category) {
+			errorRedirectUrl.searchParams.set('errorCategory', normalizedError.category);
+		}
+
 		return NextResponse.redirect(errorRedirectUrl);
 	}
 }

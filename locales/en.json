@@ -700,5 +700,12 @@
 			"markAsRead": "Mark as read",
 			"delete": "Delete"
 		}
+	},
+	"errorBoundary": {
+		"title": "Something went wrong",
+		"description": "We encountered an unexpected error. Please try again or reload the page.",
+		"tryAgain": "Try Again",
+		"reloadPage": "Reload Page",
+		"support": "If this problem persists, please contact support."
 	}
 }

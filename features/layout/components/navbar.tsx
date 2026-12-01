@@ -58,7 +58,7 @@ export function Navbar() {
 		{ id: 'settings', label: t('settings.title'), icon: SettingsIcon, href: APP_ROUTES.settings },
 		{ id: 'separator' },
 		{ id: 'logout', label: t('navbar.userMenu.logout'), icon: LogOutIcon, function: () => logout(false) },
-		{ id: 'logout', label: t('navbar.userMenu.logoutFromAll'), icon: PowerIcon, function: () => logout(true) },
+		{ id: 'logout-all', label: t('navbar.userMenu.logoutFromAll'), icon: PowerIcon, function: () => logout(true) },
 	];
 
 	const navItemsVisitor = [
