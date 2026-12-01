@@ -1,17 +1,11 @@
-import { backendErrors } from '../types/index';
-
-export class ApiError extends Error {
-	status: number;
-	errors?: backendErrors<unknown>;
-	code?: string;
-	retryAfter?: number;
-
-	constructor(message: string, status: number, errors?: backendErrors<unknown>, code?: string, retryAfter?: number) {
-		super(message);
-		this.name = 'ApiError';
-		this.status = status;
-		this.errors = errors;
-		this.code = code;
-		this.retryAfter = retryAfter;
-	}
-}
+export { AppError } from './errors/app-error';
+export { AppError as ApiError } from './errors/app-error';
+export type { ErrorCategory, IAppErrorOptions } from './errors/app-error';
+export { isAppError, isOperationalError } from './errors/app-error';
+export { normalizeError, getDisplayMessage, shouldLogError, sanitizeErrorForLogging, createNormalizedError } from './errors/error-normalizer';
+export type { NormalizedError } from './errors/error-normalizer';
+export { errorConfig, getErrorConfig, updateErrorConfig, isDevelopmentEnvironment } from './errors/error-config';
+export type { ErrorConfig } from './errors/error-config';
+export { errorLogger, logError } from './errors/error-logger';
+export { handleError, handleErrorAsync, getErrorDisplayMessage, isErrorSafeForDisplay, createErrorBoundaryError } from './errors/error-handler';
+export type { ErrorHandlerResult } from './errors/error-handler';

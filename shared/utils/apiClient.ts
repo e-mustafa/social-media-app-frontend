@@ -1,5 +1,5 @@
 import { IResponse } from '../types/index';
-import { ApiError } from './app-error';
+import { AppError, normalizeError, isAppError } from './errors';
 
 interface RequestOptions extends RequestInit {
 	headers?: Record<string, string>;
@@ -116,10 +116,7 @@ class ApiClient {
 				cache: 'no-store',
 			} as FetchInit);
 		} catch (error) {
-			if (error instanceof Error && error.name === 'AbortError') {
-				throw new ApiError('Request was cancelled', 0);
-			}
-			throw new ApiError('Network error, please check your internet connection', 0);
+			throw normalizeError(error);
 		}
 
 		// --- 401 Handling: Token Refresh for Protected Endpoints Only ---
@@ -127,7 +124,13 @@ class ApiClient {
 			// Never refresh when the refresh endpoint itself returns 401
 			if (endpoint.includes('/auth/refresh')) {
 				this.handleSessionExpired('invalid_refresh');
-				throw new ApiError('SESSION_EXPIRED', 401);
+				throw new AppError({
+					message: 'SESSION_EXPIRED',
+					status: 401,
+					category: 'AUTH_ERROR',
+					code: 'SESSION_EXPIRED',
+					isOperational: true,
+				});
 			}
 
 			// Distinguish between different 401 causes by inspecting response body
@@ -161,15 +164,18 @@ class ApiClient {
 						if (typeof window !== 'undefined') {
 							window.dispatchEvent(new CustomEvent('auth:unverified'));
 						}
-						throw new ApiError(
-							unauthorizedData.message || 'User account not verified',
-							401,
-							unauthorizedData.errors,
-							errorContext
-						);
+						throw new AppError({
+							message: unauthorizedData.message || 'User account not verified',
+							status: 401,
+							category: 'AUTH_ERROR',
+							code: 'ACCOUNT_NOT_VERIFIED',
+							errors: unauthorizedData.errors,
+							context: errorContext,
+							isOperational: true,
+						});
 					}
 				} catch (e) {
-					if (e instanceof ApiError) throw e;
+					if (isAppError(e)) throw e;
 					// If we can't parse, treat as unknown
 				}
 			}
@@ -177,7 +183,13 @@ class ApiClient {
 			// If refresh session is invalid/expired, don't attempt refresh - terminate session immediately
 			if (errorType === 'invalid_refresh') {
 				this.handleSessionExpired('invalid_refresh');
-				throw new ApiError('SESSION_EXPIRED', 401);
+				throw new AppError({
+					message: 'SESSION_EXPIRED',
+					status: 401,
+					category: 'AUTH_ERROR',
+					code: 'SESSION_EXPIRED',
+					isOperational: true,
+				});
 			}
 
 			// Safeguard parallel requests: queue behind a single shared refresh promise
@@ -240,37 +252,20 @@ class ApiClient {
 				response = await fetch(url, retryOptions);
 			} else {
 				this.handleSessionExpired(refreshResult.errorType);
-				throw new ApiError('SESSION_EXPIRED', 401);
+				throw new AppError({
+					message: 'SESSION_EXPIRED',
+					status: 401,
+					category: 'AUTH_ERROR',
+					code: 'SESSION_EXPIRED',
+					isOperational: true,
+				});
 			}
 		}
 
 		// --- Error Handling (JSON or Plain Text) ---
 		if (!response.ok) {
-			let message = '';
-			let errorData: IResponse = { success: false };
-			const contentType = response.headers.get('content-type');
-
-			if (contentType && contentType.includes('application/json')) {
-				errorData = (await response.json().catch(() => ({}))) as IResponse;
-				message = errorData.message || '';
-			} else {
-				message = await response.text().catch(() => '');
-			}
-
-			if (response.status === 429) {
-				message = message || errorData.message || 'Too Many Requests, Please try again later.';
-			}
-
-			const retryAfterHeader = response.headers.get('retry-after');
-			const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined;
-			const errorContext = errorData.error?.context;
-			throw new ApiError(
-				message || `Error: ${response.status}`,
-				response.status,
-				errorData.errors,
-				errorContext,
-				retryAfter
-			);
+			const error = await AppError.fromResponse(response);
+			throw error;
 		}
 
 		// --- Handle Empty Responses (e.g., 204 No Content) ---

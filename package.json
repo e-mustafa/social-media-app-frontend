@@ -42,8 +42,10 @@
 		"@types/react-dom": "^19",
 		"eslint": "^10.9.0",
 		"eslint-config-next": "16.2.9",
+		"jsdom": "^31.0.1",
 		"tailwind-scrollbar": "^4.0.2",
 		"tailwindcss": "^4",
-		"typescript": "^5"
+		"typescript": "^5",
+		"vitest": "^5.1.2"
 	}
 }
