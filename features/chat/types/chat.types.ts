@@ -99,7 +99,7 @@ export interface SendMessagePayload {
 	sender?: {
 		_id: string;
 		name?: string;
-		avatar?: string | { url: string };
+		avatar?: string | { url: string } | null;
 	};
 }
 
